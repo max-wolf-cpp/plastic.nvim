@@ -1,0 +1,236 @@
+*plastic.txt*             Plastic SCM for Neovim                     *plastic*
+
+Open |:Plastic| from a file in a Unity Version Control workspace. The status
+buffer shows Pending Changes and lets you check in selected files.
+
+    Getting started                                      |plastic-start|
+    Status and mappings                                  |plastic-status|
+    Selective checkin                                    |plastic-checkin|
+    Options                                              |plastic-options|
+    Statusline and Lualine                               |plastic-statusline|
+    Lua API                                              |plastic-api|
+
+==============================================================================
+Getting started                                                *plastic-start*
+
+Use a current Neovim with |vim.system()| and the configured Unity Version
+Control CLI. Tested on Windows with Neovim 0.12.6 and cm 11.0.16.10784.
+Put the plugin on 'runtimepath'. The defaults work without calling setup.
+To override a setting, call setup once. >lua
+
+    require("plastic").setup({
+        cm_path = "cm",
+        status = { layout = "tab" },
+    })
+<
+No global mappings are installed. To add your own mapping use >lua
+
+    vim.keymap.set("n", "<leader>ps", require("plastic").toggle)
+<
+The plugin looks for a .plastic directory above the current file. It reads
+the small plastic.workspace and plastic.selector files for local metadata.
+Opening a file, editing, saving and redrawing the statusline never run cm.
+There are no timers for polling and no filesystem watchers.
+
+==============================================================================
+Status and mappings                                *plastic-status* *:Plastic*
+
+:Plastic [status]   Open or focus the status buffer for this workspace.
+                    Show the cached snapshot while a fresh one loads.
+:Plastic checkin    Prepare a checkin from the marks in the status view.
+:Plastic refresh    Refresh metadata and pending items without opening a view.
+:Plastic cancel     Cancel the current workspace's refresh.
+:Plastic close      Close the status view and return to the original window.
+:Plastic toggle     Open or close the status view.
+
+An unnamed buffer uses the current directory for explicit commands. Different
+workspaces have independent snapshots. Simultaneous refresh requests for one
+workspace share a single short-lived cm shell session. After a failure the
+last successful snapshot remains visible with a stale indicator.
+
+The following Normal mode keys apply only to the status buffer.
+
+    Key         Action name         Effect
+    r           refresh             Read the workspace again
+    c           checkin             Open the comment editor
+    q           close               Return to the editor
+    ?           help                Toggle inline key hints
+    <Tab>       fold                Toggle a heading
+    <Space>     select              Toggle a file or a whole group
+    <CR>        open                Visit a file or toggle a heading
+    ]s   [s     next_section        Move between visible headings
+                previous_section
+    ]f   [f     next_file           Move between visible files
+                previous_file
+
+Marking a heading includes its folded descendants. The fraction counts marked
+and selectable files. A group without selectable files shows an item count.
+Directories and unchanged checkouts are informational. Private items appear
+in their own group. A checkout alone does not indicate a server lock.
+
+Refresh preserves folds, the current row when present, and surviving marks.
+New entries start unmarked. Closing the view clears its marks. Only an
+explicit confirmation in the checkin review submits changes to Plastic.
+
+==============================================================================
+Selective checkin                                           *plastic-checkin*
+
+Mark files with <Space> and press c. The comment editor opens in a split
+below the status view and starts in Insert mode. Only the comment is
+editable. Its header and the selected paths stay out of the message.
+
+    Buffer      Key         Action name     Effect
+    Comment     CTRL-S      review          Review the selection and comment
+    Comment     q           cancel          Close and keep the draft
+    Review      q           back            Return to the comment
+    Review      y           confirm         Check in the reviewed files
+
+CTRL-S works in both Insert and Normal mode. Press <Esc> before using q in
+the editor. The read-only review shows the workspace, repository, selector
+and comment. It lists every selected change, including items inside folded
+groups, with its status, changelist and path. A move shows both paths.
+
+Press y to start one asynchronous cm checkin. This can add selected Private
+files and record local moves and deletions. The review lists required new
+parent directories. After confirmation the plugin adds any private parents
+with a nonrecursive cm add, then checks the files again. Only individual
+file paths go to cm checkin. Siblings stay unselected. The plugin never
+splits a selection into separate changesets.
+Closing the window or using :Plastic cancel cannot stop a submitted checkin.
+
+On success the plugin reports the changeset number, clears the marks and
+draft, and refreshes Pending Changes and the statusline counters. A failed
+checkin can still change local state, for example from Private to Added.
+After a rejection the plugin refreshes the list. Check the marks again.
+If the outcome is unknown, verify the changeset in Plastic and refresh with
+r before retrying. The plugin never retries a checkin automatically.
+
+A cancelled or failed attempt keeps the comment in memory for this workspace
+and selector until Neovim exits. Reopen the editor with c to resume writing.
+
+Review requires a nonempty selection and a nonblank comment. Save modified
+buffers for selected paths first, including the source of a move. If the
+workspace changes, refresh with r and reopen the editor. A refresh or a
+change to the marks invalidates the previous preview, even if the editor
+was still open. The plugin checks local metadata again on confirmation.
+Resolve ambiguous paths (such as a deletion and a private replacement at
+the same location) in Plastic first. Paths containing wildcards and paths
+that now point to directories are refused to avoid recursive checkins.
+
+==============================================================================
+Options                                                      *plastic-options*
+
+Defaults for require("plastic").setup() >lua
+
+    {
+        cm_path = "cm",
+        status = {
+            layout = "tab",
+            show_private = true,
+            show_hints = true,
+            icons = true,
+        },
+        checkin = {
+            layout = "split",
+            spell_check = true,
+        },
+        sections = {
+            changed = { folded = false },
+            added = { folded = false },
+            deleted = { folded = false },
+            moved = { folded = false },
+            checked_out = { folded = true },
+            private = { folded = true },
+            other = { folded = false },
+        },
+        keymaps = { use_defaults = true, status = {}, checkin = {} },
+    }
+<
+cm_path takes an executable name or path. Arguments are supplied separately.
+Both layouts accept "tab", "split", "vsplit" or "current". The option
+checkin.spell_check enables 'spell' in the comment editor. Disable icons for
+ASCII fold markers and move arrows. Hiding Private only affects the view.
+Each section's folded option sets its initial state.
+
+Use action names from |plastic-status| and |plastic-checkin| to override keys
+or disable them with false. Set use_defaults to false to install only your
+overrides. Printable review keys apply in Normal mode only. >lua
+
+    require("plastic").setup({
+        keymaps = {
+            status = { refresh = "R", help = false },
+            checkin = { confirm = "Y" },
+        },
+    })
+<
+==============================================================================
+Statusline and Lualine                                    *plastic-statusline*
+
+Lualine is optional. Add this component to a section in Lualine. >lua
+
+    { "plastic", workspace = true, branch = true, changes = true }
+<
+Other statuslines can call require("plastic").statusline(opts, buf). The
+result is plain text. The Lualine component escapes statusline percent signs.
+Set workspace or branch to false to omit that part. A pinned selector takes
+the place of a branch. Set icons_enabled to true for a branch glyph.
+
+changes defaults to false. When enabled, the counters appear after the first
+successful refresh. For example, "+3 ~2 -1 ?4" means three added, two changed,
+one deleted and four private files. Copies count as additions, replacements
+as changes and local deletions as deletions. A move only contributes to the
+changed counter if it also has a content change. Directories and unchanged
+checkouts are excluded. Rendering reads only cached data.
+
+==============================================================================
+Lua API                                                          *plastic-api*
+
+All functions below belong to require("plastic"). Optional buffer arguments
+default to the current buffer. Getter results are copies. Unknown data is nil.
+
+setup(opts)         Apply options and attach to the current file.
+discover(path)      Find a workspace for a path or the current context using
+                    local files. Return its cached metadata or nil.
+get_workspace(buf)  Return root, name, guid, type, repository, server,
+                    selector, branch, changeset, loading, checking_in,
+                    stale and error.
+                    A selector contains kind and name. Only branch selectors
+                    set branch. The loaded changeset comes from cm.
+get_branch(buf)     Return the cached branch name.
+get_changeset(buf)  Return the loaded changeset number.
+get_pending_changes(buf)
+                    Return an array of records, nil before a successful
+                    refresh, or an empty table for a clean workspace.
+                    Each record has id, path, status, flags, section,
+                    changelist, item_type, file_type, size, revision_id and
+                    selectable. Moves can include old_path and similarity.
+                    Paths are workspace-relative where available. Use id to
+                    distinguish records sharing one path.
+statusline(opts, buf)
+                    Return a plain string. See |plastic-statusline|.
+open()              Open the status view and return its buffer number.
+checkin()           Open or focus the comment editor for the current
+                    status selection. Return the editor buffer number.
+                    See |plastic-checkin| for the review controls.
+close()             Close the view.
+toggle()            Toggle the view.
+refresh(callback)   Refresh asynchronously. An optional callback receives
+                    (err, workspace) on the main loop. On success err is nil.
+cancel()            Stop the active refresh and discard any late result.
+                    A checkin in progress continues to completion.
+
+For example, to refresh without opening a status view >lua
+
+    local plastic = require("plastic")
+    local buf = vim.api.nvim_get_current_buf()
+
+    plastic.refresh(function(err)
+        if err then
+            vim.notify(err, vim.log.levels.WARN)
+            return
+        end
+
+        vim.print(plastic.get_pending_changes(buf))
+    end)
+<
+ vim:tw=78:ts=4:sw=4:et:ft=help:norl:
