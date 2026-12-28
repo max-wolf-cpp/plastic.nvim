@@ -13,8 +13,15 @@ The goal of plastic.nvim is to bring everyday version control workflows into Neo
 The first version focuses on workspace information, pending changes, changelists, selective checkin, and statusline
 integration.
 
-[Install](#installation) · [Keymaps](#pending-changes) · [Checkin](#check-in-selected-files) ·
-[Lualine](#lualine) · [Neovim help](doc/plastic.txt)
+<!-- rumdl-disable MD033 -->
+<p align="center">
+    <a href="#installation"><img src="https://img.shields.io/badge/Install-89b4fa?style=for-the-badge" alt="Install"></a>
+    <a href="#pending-changes"><img src="https://img.shields.io/badge/Keymaps-a6e3a1?style=for-the-badge" alt="Keymaps"></a>
+    <a href="#check-in-selected-files"><img src="https://img.shields.io/badge/Checkin-cba6f7?style=for-the-badge" alt="Checkin"></a>
+    <a href="#lualine"><img src="https://img.shields.io/badge/Lualine-fab387?style=for-the-badge" alt="Lualine"></a>
+    <a href="doc/plastic.txt"><img src="https://img.shields.io/badge/Neovim%20help-94e2d5?style=for-the-badge" alt="Neovim help"></a>
+</p>
+<!-- rumdl-enable MD033 -->
 
 ![Pending Changes with all three Gameplay files selected and a checked-out asset left unmarked](doc/images/status.png)
 
