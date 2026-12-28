@@ -85,10 +85,13 @@ editable. Its header and the selected paths stay out of the message.
     Review      q           back            Return to the comment
     Review      y           confirm         Check in the reviewed files
 
-CTRL-S works in both Insert and Normal mode. Press <Esc> before using q in
-the editor. The read-only review shows the workspace, repository, selector
-and comment. It lists every selected change, including items inside folded
-groups, with its status, changelist and path. A move shows both paths.
+CTRL-S works in both Insert and Normal mode. If validation fails, a warning
+appears beside the cursor line until the next edit. It stays out of the
+comment. Press <Esc> before using q in the editor.
+
+The read-only review shows the workspace, repository, selector and comment.
+It lists every selected change, including items inside folded groups, with
+its status, changelist and path. A move shows both paths.
 
 Press y to start one asynchronous cm checkin. This can add selected Private
 files and record local moves and deletions. The review lists required new

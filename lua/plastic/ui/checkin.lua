@@ -11,6 +11,25 @@ local function warn(message)
     vim.notify("Plastic: " .. message, vim.log.levels.WARN)
 end
 
+local function clear_warning(session)
+    if session.warning_id then
+        api.nvim_buf_del_extmark(session.editor, namespace, session.warning_id)
+        session.warning_id = nil
+    end
+end
+
+local function show_warning(session, message)
+    -- Insert mode can redraw the command line immediately after vim.notify.
+    local row = api.nvim_win_get_cursor(session.win)[1] - 1
+    session.warning_tick = api.nvim_buf_get_changedtick(session.editor)
+    session.warning_id = api.nvim_buf_set_extmark(session.editor, namespace, row, 0, {
+        id = session.warning_id,
+        virt_text = { { "  " .. vim.fn.strtrans(message), "DiagnosticWarn" } },
+    })
+
+    warn(message)
+end
+
 local function scratch(state, kind)
     local buf = api.nvim_create_buf(false, true)
     api.nvim_buf_set_name(buf, "plastic://" .. kind .. "/" .. buf)
@@ -182,7 +201,7 @@ local function confirm(session)
 
     if not ok then
         edit(session)
-        warn(err)
+        show_warning(session, err)
         return
     end
 
@@ -199,10 +218,11 @@ local function review(session)
     local err = checkin.validate(view.state, session.plan, tree.selection(view.tree), comment)
 
     if err then
-        warn(err)
+        show_warning(session, err)
         return
     end
 
+    clear_warning(session)
     vim.cmd.stopinsert()
     session.comment = comment
     session.position = vim.fn.winsaveview()
@@ -276,6 +296,15 @@ local function setup_editor(session)
         virt_lines = { { { session.title .. review_hint .. cancel_hint, "Title" } } },
         virt_lines_above = true,
         right_gravity = false,
+    })
+
+    api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "TextChangedP" }, {
+        buffer = buf,
+        callback = function()
+            if session.warning_id and api.nvim_buf_get_changedtick(buf) ~= session.warning_tick then
+                clear_warning(session)
+            end
+        end,
     })
 
     watch(session, buf)

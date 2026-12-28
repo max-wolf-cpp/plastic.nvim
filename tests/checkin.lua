@@ -105,6 +105,43 @@ return function(test, eq, fixture)
         plastic.close()
     end)
 
+    test("empty comment warnings stay visible in Insert mode until the next edit", function()
+        open()
+        mark("src/one.lua")
+        key("c")
+        write_comment({ "" })
+
+        local editor = api.nvim_get_current_buf()
+        local namespace = api.nvim_get_namespaces()["plastic.checkin"]
+
+        local function marks()
+            return api.nvim_buf_get_extmarks(editor, namespace, 0, -1, { details = true })
+        end
+
+        key("<Esc>i<C-s><C-s>")
+        api.nvim_exec_autocmds("TextChangedI", { buffer = editor })
+        eq("plastic-checkin", vim.bo.filetype)
+        eq({ "" }, lines())
+        eq(2, #marks())
+
+        local warning = vim.tbl_filter(function(mark)
+            return mark[4].virt_text ~= nil
+        end, marks())
+
+        eq(1, #warning)
+        eq({ { "  Enter a checkin comment.", "DiagnosticWarn" } }, warning[1][4].virt_text)
+
+        write_comment({ "Ready" })
+        api.nvim_exec_autocmds("TextChangedI", { buffer = editor })
+        eq(1, #marks())
+        assert(marks()[1][4].virt_lines)
+
+        key("<C-s>")
+        eq("plastic-review", vim.bo.filetype)
+        assert(find("Ready") and not find("Enter a checkin comment."))
+        plastic.close()
+    end)
+
     test("review shows the folded selection and cancelling preserves the draft without writes", function()
         open()
         local before = reads
